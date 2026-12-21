@@ -429,7 +429,7 @@ function App() {
   const nativeAudioRef = useRef(null);
   const backgroundAudioRef = useRef(null);
   const getActiveAudioRef = (song = currentSong, useBackgroundAudio = backgroundPlay) => (
-    song?.type === 'local' && useBackgroundAudio
+    ['local', 'tiktok'].includes(song?.type) && useBackgroundAudio
       ? backgroundAudioRef
       : nativeAudioRef
   );
@@ -474,6 +474,21 @@ function App() {
           videoPlayerRef.current.pauseVideo();
         }
         setIsPlaying(false);
+        return;
+      }
+
+      if (!document.hidden && isPlaying) {
+        if (currentSong?.type === 'tiktok_embed' && tiktokPlayerReadyRef.current) {
+          sendTikTokPlayerMessage('play');
+        }
+        if (['local', 'tiktok'].includes(currentSong?.type)) {
+          const audioElement = getActiveAudioRef().current;
+          if (audioElement?.paused && audioElement.src) {
+            audioElement.play().catch((error) => {
+              console.warn('Không thể tiếp tục âm thanh khi quay lại tab:', error);
+            });
+          }
+        }
       }
     };
 
@@ -1641,7 +1656,7 @@ function App() {
   }, [currentSong?.id, currentSong?.audioUrl]);
 
   useEffect(() => {
-    if (currentSong?.type !== 'local' || !currentSong.audioUrl) return undefined;
+    if (!['local', 'tiktok'].includes(currentSong?.type) || !currentSong.audioUrl) return undefined;
 
     const previousAudioElement = backgroundPlay
       ? nativeAudioRef.current
@@ -2063,7 +2078,7 @@ function App() {
 
   const toggleBackgroundPlayback = () => {
     const enabled = !backgroundPlay;
-    if (currentSong?.type === 'local' && currentSong.audioUrl && isPlaying) {
+    if (['local', 'tiktok'].includes(currentSong?.type) && currentSong.audioUrl && isPlaying) {
       const currentAudioElement = getActiveAudioRef().current;
       const nextAudioElement = enabled
         ? backgroundAudioRef.current
@@ -2777,18 +2792,3 @@ function App() {
         showVideo={showVideo}
         toggleVideo={() => setShowVideo((visible) => !visible)}
         canToggleVideo={currentSong?.type === 'tiktok' || currentSong?.type === 'youtube'}
-        canAdjustVolume={currentSong?.type !== 'tiktok_embed'}
-        canChangeSpeed={currentSong?.type !== 'tiktok_embed'}
-        playbackRate={playbackRate}
-        showSpeedMenu={showSpeedMenu}
-        setShowSpeedMenu={setShowSpeedMenu}
-        changeSpeed={changeSpeed}
-        volume={volume}
-        handleVolumeChange={handleVolumeChange}
-        lowPerformanceMode={lowPerformanceMode}
-      />
-    </div>
-  );
-}
-
-export default App;
