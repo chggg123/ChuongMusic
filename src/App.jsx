@@ -467,6 +467,9 @@ function App() {
         if (audioElement && !audioElement.paused) {
           audioElement.pause();
         }
+        if (currentSong?.type === 'tiktok_embed' && tiktokPlayerReadyRef.current) {
+          sendTikTokPlayerMessage('pause');
+        }
         if (videoPlayerReadyRef.current && typeof videoPlayerRef.current?.pauseVideo === 'function') {
           videoPlayerRef.current.pauseVideo();
         }
@@ -476,7 +479,7 @@ function App() {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [backgroundPlay, isPlaying]);
+  }, [backgroundPlay, isPlaying, currentSong?.type]);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
@@ -1221,6 +1224,44 @@ function App() {
       setLoadingText('⏳ Đang mở video TikTok...');
       setPlaybackError('');
       setTikTokVideoError(false);
+      let directPlaybackError = null;
+      try {
+        const response = await fetch(`${API_BASE}/tiktok?url=${encodeURIComponent(tiktokUrl)}`);
+        let result;
+        try {
+          result = await response.json();
+        } catch {
+          throw new Error('Máy chủ TikTok trả về phản hồi không hợp lệ.');
+        }
+        if (!response.ok) {
+          throw new Error(result.error || 'Không thể lấy luồng phát TikTok.');
+        }
+        if (result.type !== 'tiktok' || typeof result.audioUrl !== 'string') {
+          throw new Error('Máy chủ không trả về luồng âm thanh TikTok hợp lệ.');
+        }
+
+        const apiBase = new URL(`${API_BASE}/`, window.location.href);
+        const newSong = {
+          ...result,
+          id: `tiktok_${String(result.tiktokVideoId)}`,
+          audioUrl: new URL(result.audioUrl, apiBase).href,
+          videoUrl: typeof result.videoUrl === 'string'
+            ? new URL(result.videoUrl, apiBase).href
+            : '',
+          tiktokUrl
+        };
+        selectSong(newSong);
+        setSongs((previousSongs) => [newSong, ...previousSongs.filter((song) => song.id !== newSong.id)]);
+        setCurrentIndex(0);
+        setIsPlaying(true);
+        setActiveTab('home');
+        setLoading(false);
+        return;
+      } catch (error) {
+        directPlaybackError = error;
+        console.warn('Không thể phát TikTok bằng luồng trực tiếp, đang dùng player nhúng:', error);
+      }
+
       try {
         const response = await fetch(`${API_BASE}/tiktok/resolve?url=${encodeURIComponent(tiktokUrl)}`);
         const result = await response.json();
@@ -1256,7 +1297,7 @@ function App() {
         selectSong(newSong);
         setSongs((previousSongs) => [newSong, ...previousSongs.filter((song) => song.id !== newSong.id)]);
         setCurrentIndex(0);
-        setIsPlaying(false);
+        setIsPlaying(true);
         setActiveTab('home');
       } catch (error) {
         console.error('Không thể tải bài TikTok:', error);
@@ -1687,6 +1728,9 @@ function App() {
       if (type === 'onPlayerReady') {
         tiktokPlayerReadyRef.current = true;
         clearTimeout(playerReadyTimeout);
+        if (isPlayingRef.current) {
+          sendTikTokPlayerMessage('play');
+        }
       } else if (type === 'onStateChange') {
         const state = Number(value);
         setIsPlaying(state === 1);
@@ -2707,7 +2751,7 @@ function App() {
           <p>🎶Trang web này được viết nhằm giải trí nghe nhạc, <b><i>không hoạt động bất kỳ nội dung nào liên quan đến kinh doanh và quảng cáo.</i></b> </p>
           <p className="sub-msg">✨ Chúc các bạn nghe nhạc vui vẻ và thư giãn cùng Chương Music! ✨</p>
           <div className="footer-contact-badge">
-            Mọi thắc mắc vui lòng liên hê:📱 Contact / Zalo: <strong>xxxxxxxxx</strong>
+            Mọi thắc mắc vui lòng liên hê:📱 Contact / Zalo: <strong>0812234259</strong>
           </div>
         </footer>
       </main>
