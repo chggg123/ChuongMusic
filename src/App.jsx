@@ -2792,3 +2792,18 @@ function App() {
         showVideo={showVideo}
         toggleVideo={() => setShowVideo((visible) => !visible)}
         canToggleVideo={currentSong?.type === 'tiktok' || currentSong?.type === 'youtube'}
+        canAdjustVolume={currentSong?.type !== 'tiktok_embed'}
+        canChangeSpeed={currentSong?.type !== 'tiktok_embed'}
+        playbackRate={playbackRate}
+        showSpeedMenu={showSpeedMenu}
+        setShowSpeedMenu={setShowSpeedMenu}
+        changeSpeed={changeSpeed}
+        volume={volume}
+        handleVolumeChange={handleVolumeChange}
+        lowPerformanceMode={lowPerformanceMode}
+      />
+    </div>
+  );
+}
+
+export default App;
